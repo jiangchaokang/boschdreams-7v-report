@@ -55,7 +55,9 @@ sup { font-family: var(--display); font-weight: 600; color: var(--red); letter-s
 [aria-checked="true"], [aria-pressed="true"], [aria-selected="true"] { background: #fff; border-color: #fff; color: #000; }
 .pill:active, [role="radio"]:active, [role="tab"]:active, .icon-btn:active { transform: scale(.96); }
 .pill[aria-disabled="true"] { opacity: .45; cursor: default; }
-.pill small { font: 400 10px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; opacity: .62; }
+.pill > span { display: inline-flex; align-items: center; gap: 8px; }
+/* arXiv's brand red marks every link that leads to the report */
+.ax { padding: 3px 6px 4px; border-radius: 4px; background: #b31b1b; color: #fff; font: 600 10px/1 var(--mono); letter-spacing: .06em; }
 .pill.main { background: #fff; border-color: #fff; color: #000; }
 .pill.main:hover { color: #000; background: rgba(255, 255, 255, .88); }
 .icon-btn { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line-2); border-radius: 50%; background: #000; color: var(--text); cursor: pointer; transition: border-color .2s, background-color .2s; }
@@ -111,7 +113,10 @@ span.b, span.d { font-size: inherit; font-weight: inherit; }  /* the figure engi
 .hero-copy { position: absolute; left: 50%; top: calc(50% - 4.5svh + var(--D) / 2 + 20px); display: grid; justify-items: center; gap: 10px; width: min(760px, 100% - 2 * var(--gutter)); translate: -50% 0; text-align: center; pointer-events: none; }
 .hero-sub { color: #fff; font: 300 var(--f-xl)/1.25 var(--display); letter-spacing: .005em; text-shadow: 0 2px 20px rgba(0, 0, 0, .7); }
 .hero-line { color: var(--t2); font-size: var(--f-m); line-height: 1.5; text-shadow: 0 1px 14px #000; }
-.hero-paper { margin-top: 4px; pointer-events: auto; background: rgba(0, 0, 0, .55); color: var(--text); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* Above every hero layer and outside the copy the intro hides; the band under the header stays clear in every lens mode */
+.hero-links { position: absolute; left: var(--gutter); top: 84px; z-index: 4; display: flex; flex-wrap: wrap; gap: 8px; animation: rise .9s var(--ease) .5s both; }
+.hero-links .pill { min-height: 38px; padding: 0 15px; background: rgba(0, 0, 0, .5); color: var(--text); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); }
+.hero-links .pill.main { background: #fff; color: #000; box-shadow: 0 8px 30px rgba(0, 0, 0, .45); }
 .hero-foot { position: absolute; left: 50%; bottom: max(22px, 3svh); display: grid; justify-items: center; gap: 12px; width: min(720px, 100% - 2 * var(--gutter)); translate: -50% 0; }
 .modes-cap { min-height: 2.9em; color: var(--t2); font-size: var(--f-s); line-height: 1.45; text-align: center; text-shadow: 0 1px 12px #000; }
 .modes { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--line-2); border-radius: 999px; background: rgba(0, 0, 0, .55); }
@@ -608,6 +613,8 @@ button.tile { padding: 0; border: 0; cursor: pointer; }
 @media (max-width: 760px) {
   :root { --D: min(84vw, 44svh); }
   .hero-line { display: none; }
+  .hero-links { left: 50%; top: 70px; translate: -50% 0; flex-wrap: nowrap; gap: 6px; }
+  .hero-links .pill { min-height: 32px; padding: 0 11px; gap: 6px; font-size: 13px; }
   #scene-rig, #static-rig { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: "FW FW FW" "CL FT CR" "RL RT RR" "core core core"; gap: 4px; }
   :is(#scene-rig, #static-rig) .tile[data-slot="FW"] { aspect-ratio: 1280 / 704; }
   .st-info { grid-template-columns: 1fr; }

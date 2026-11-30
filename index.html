@@ -29,13 +29,15 @@
     <symbol id="i-prev" viewBox="0 0 24 24"><path d="M7 6v12M18 6l-8 6 8 6Z"/></symbol>
     <symbol id="i-next" viewBox="0 0 24 24"><path d="M17 6v12M6 6l8 6-8 6Z"/></symbol>
     <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+    <symbol id="i-paper" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></symbol>
+    <symbol id="i-quote" viewBox="0 0 24 24"><path d="M10 7H6a1 1 0 0 0-1 1v4h5V8M10 12c0 3-1.5 5-4.5 5.5M19 7h-4a1 1 0 0 0-1 1v4h5V8M19 12c0 3-1.5 5-4.5 5.5"/></symbol>
   </svg>
 
   <header class="bar">
     <a class="brand" href="#top"><span class="b">Bosch</span><span class="d">Dreams</span><sup>7V</sup></a>
     <nav class="nav" aria-label="Sections"><a href="#film">Film</a><a href="#data">Data</a><a href="#agent">Agent</a><a href="#futures">Futures</a><a href="#drive">Drive</a><a href="#static">Static</a><a href="#repair">Repair</a><a href="#inside">Inside</a><a href="#experiments">Experiments</a></nav>
     <div class="bar-act">
-      <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener" aria-label="Read the technical report on arXiv (PDF)">Paper<small>arXiv</small><svg class="icon"><use href="#i-out"/></svg></a>
+      <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener" aria-label="Read the technical report on arXiv (PDF)"><svg class="icon"><use href="#i-paper"/></svg>Paper<span class="ax" aria-hidden="true">arXiv</span></a>
     </div>
   </header>
 
@@ -58,7 +60,6 @@
       <div class="hero-copy">
         <p class="hero-sub">Seven cameras. One dreamed world.</p>
         <p class="hero-line">A world model that films all seven cameras of a car from a vector map, and an agent that turns every road failure into a world to train and test in.</p>
-        <a class="pill hero-paper arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener">Read the technical report<small>arXiv</small><svg class="icon"><use href="#i-out"/></svg></a>
       </div>
       <div class="hero-foot">
         <p class="modes-cap" aria-live="polite"></p>
@@ -70,6 +71,11 @@
         </nav>
       </div>
       <span class="cue" aria-hidden="true">Scroll</span>
+      <nav class="hero-links" aria-label="Technical report">
+        <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener" aria-label="Read the technical report on arXiv (PDF)"><svg class="icon"><use href="#i-paper"/></svg>Technical report<span class="ax" aria-hidden="true">arXiv</span></a>
+        <a class="pill" href="#film"><svg class="icon"><use href="#i-play"/></svg>Film</a>
+        <a class="pill" href="#cite-title"><svg class="icon"><use href="#i-quote"/></svg>BibTeX</a>
+      </nav>
     </section>
 
     <section class="sec wide" id="film" aria-labelledby="film-title">
@@ -365,7 +371,7 @@
         <p>State-decoupled, memory-aware autoregressive diffusion streaming seven synchronized cameras in closed loop.</p>
       </div>
       <nav class="foot-act" aria-label="Report">
-        <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener">Technical report · arXiv<svg class="icon"><use href="#i-out"/></svg></a>
+        <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener"><span><svg class="icon"><use href="#i-paper"/></svg>Technical report<span class="ax" aria-hidden="true">arXiv</span></span><svg class="icon"><use href="#i-out"/></svg></a>
         <a class="pill" href="#film">Watch the film<svg class="icon"><use href="#i-play"/></svg></a>
       </nav>
     </div>

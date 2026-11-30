@@ -23,8 +23,10 @@ class Page(HTMLParser):
             self.headings.append(int(tag[1]))
         if tag == "img":
             self.images.append(a)
-        if "data-clip" in a:
-            self.clips.append(a["data-clip"])
+        if "data-clip" in a:  # a repair chip names the suffix of its fix-<clip> atlas
+            self.clips.append(("fix-" if "data-fam" in a else "") + a["data-clip"])
+        if "data-take" in a:
+            self.clips.append(a["data-take"])
 
 
 page = Page()
@@ -136,10 +138,15 @@ def mp4(path):
 
 # Two tiers per page video: as encoded, and sd at the tier's scale under media/sd/, capped so 2 Mbit/s plays it in real time.
 tiers = json.loads((A / "media/tiers.json").read_text())
-page_media = {"hero", "montage", "drive", *AERIAL, *set(page.clips) - {"seams", "ghosts", "road", "blur", "holes"}, *(f"gen-{c}" for c in AGENT),
-              *(f"cf-{c}" for c in FUTURES), *(f"static-{c}" for c in STATIC), *(f"fix-{f}" for f in ("seams", "ghosts", "road", "blur", "holes")),
+page_media = {"hero", "montage", *page.clips, *(f"gen-{c}" for c in AGENT), *(f"cf-{c}" for c in FUTURES), *(f"static-{c}" for c in STATIC),
               *(c["src"][len("assets/media/"):-len(".mp4")] for c in chapters)}
 assert page_media <= set(tiers), f"no sd tier for {sorted(page_media - set(tiers))}"
+# Nothing ships that the page cannot load: every clip, poster and edit file has a reader.
+reachable = page_media | {f"layout-{c}" for c in AGENT}
+stray = sorted(f.name for f in (A / "media").iterdir() if f.suffix in (".mp4", ".webp") and f.stem not in reachable)
+stray += sorted(f"edit/{f.name}" for f in (A / "edit").glob("*.json") if f.stem not in {*AGENT, *FUTURES})
+stray += sorted(f"manifest:{k}" for k in manifest if k not in reachable)
+assert not stray, f"files the page never loads: {stray}"
 for key, t in tiers.items():
     hd, sd = mp4(A / f"media/{key}.mp4"), mp4(A / f"media/sd/{key}.mp4")
     assert hd[3] and sd[3], f"{key}: moov must precede mdat (faststart)"

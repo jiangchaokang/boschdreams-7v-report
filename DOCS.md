@@ -15,7 +15,7 @@ A static page with no framework and no build step for the code. Each section mak
 | Inside, Experiments | How it works; how it measures up | Six animated report figures and four charts, each headline number under the chart it comes from |
 | Footer | Who, what to cite, what it cannot do yet | The paper's title over a slow colour drift, then team, BibTeX and scope |
 
-Pure black throughout with Bosch multicolor Supergraphic accent ribbons and hairline structure. Every section opens with a numbered kicker over a Bosch Supergraphic rule, a two-line claim and one sentence on how to read the evidence. Colour carries meaning: red marks the agent's edits, cyan the ego and new road geometry, yellow pedestrians and riders, green a pass, and ultra-thin translucent glowing gray lines mark all static map elements. The technical report is on arXiv (https://arxiv.org/pdf/2611.36334): `<meta name="arxiv">` in `index.html` holds the URL, and the `.arxiv` links (header, hero, footer) carry it too, so they work without JavaScript. The page is public; there is no password gate.
+Pure black throughout with Bosch multicolor Supergraphic accent ribbons and hairline structure. Every section opens with a numbered kicker over a Bosch Supergraphic rule, a two-line claim and one sentence on how to read the evidence. Colour carries meaning: red marks the agent's edits, cyan the ego and new road geometry, yellow pedestrians and riders, green a pass, and ultra-thin translucent glowing gray lines mark all static map elements. The technical report is on arXiv (https://arxiv.org/pdf/2611.36334): `<meta name="arxiv">` in `index.html` holds the URL, and the `.arxiv` links (header, the report links under it in the opening, footer) carry it too, so they work without JavaScript. The page is public; there is no password gate.
 
 ## Video streaming
 
@@ -35,13 +35,13 @@ The page is published from `main` of https://github.com/jiangchaokang/BoschDream
 tools/release.sh "what changed"     # checks, commits everything, pushes to main; the workflow deploys
 ```
 
-Once, on GitHub: Settings → Pages → Source: GitHub Actions. The repository uses plain Git (no LFS: Pages cannot serve LFS objects); every file is under 100 MB and the site is about 0.6 GB. All links are relative, so the page works under the `/BoschDreams-7V/` path.
+Once, on GitHub: Settings → Pages → Source: GitHub Actions. The repository uses plain Git (no LFS: Pages cannot serve LFS objects); every file is under 100 MB and the site is about 0.63 GB. All links are relative, so the page works under the `/BoschDreams-7V/` path.
 
 ## Run and check
 
 ```bash
 ./serve.sh                                   # http://localhost:8766; replaces an earlier server of this page; --port N to change
-python3 tools/check_site.py                  # markup, links, atlases, scene, edit, world and film data, streamable bitrates, sd tier, faststart
+python3 tools/check_site.py                  # markup, links, atlases, scene, edit, world and film data, streamable bitrates, sd tier, faststart, no files the page never loads
 export CHROME=../../flashdreams/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome
 ../../flashdreams/.venv/bin/python tools/check_browser.py   # every interaction at 1440 / 390, videos play, reduced motion, no JavaScript
 ../../flashdreams/.venv/bin/python tools/shots.py 1440 "#drive"   # look at one section
