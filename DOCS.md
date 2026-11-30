@@ -15,7 +15,17 @@ A static page with no framework and no build step for the code. Each section mak
 | Inside, Experiments | How it works; how it measures up | Six animated report figures and four charts, each headline number under the chart it comes from |
 | Footer | Who, what to cite, what it cannot do yet | The paper's title over a slow colour drift, then team, BibTeX and scope |
 
-Pure black throughout with Bosch multicolor Supergraphic accent ribbons and hairline structure. Every section opens with a numbered kicker over a Bosch Supergraphic rule, a two-line claim and one sentence on how to read the evidence. Colour carries meaning: red marks the agent's edits, cyan the ego and new road geometry, yellow pedestrians and riders, green a pass, and ultra-thin translucent glowing gray lines mark all static map elements. The arXiv URL lives in one place, `<meta name="arxiv">` in `index.html`; until it is set the arXiv buttons show as not yet available.
+Pure black throughout with Bosch multicolor Supergraphic accent ribbons and hairline structure. Every section opens with a numbered kicker over a Bosch Supergraphic rule, a two-line claim and one sentence on how to read the evidence. Colour carries meaning: red marks the agent's edits, cyan the ego and new road geometry, yellow pedestrians and riders, green a pass, and ultra-thin translucent glowing gray lines mark all static map elements. The technical report is on arXiv (https://arxiv.org/pdf/2611.36334): `<meta name="arxiv">` in `index.html` holds the URL, and the `.arxiv` links (header, hero, footer) carry it too, so they work without JavaScript. The page is public; there is no password gate.
+
+## Video streaming
+
+Every page video exists twice: as encoded (hd) and in `assets/media/sd/` at half size (the film at 720p), capped near 1.5 Mbit/s so a 2 Mbit/s link plays any of them in real time. Atlases shrink by exactly 2 with an area filter, so tiles never bleed into each other; `blit` scales the rects by the frame's `k`. `assets/media/tiers.json` lists each clip's bitrate per tier. `src/media.js` decides per load:
+
+- **Tier**: sd when the screen cannot show more than sd holds (device pixels of the largest view vs. atlas pixels), when Save-Data or a 2g/3g link is reported, or when the link (estimated from startup files and fully downloaded clips) cannot carry hd with 30% headroom. An hd clip that is slow to start (4 s) or rebuffers (1.5 s) switches to sd in place, and the session stays on sd for two minutes.
+- **Network priority**: a video more than 1.5 viewports away stops downloading after 2.5 s and resumes where it was when the reader returns; while a video on screen has under 4 s buffered, off-screen downloads yield. A replaced clip is aborted at once.
+- **Next clip**: once a clip is fully in, the clip its section shows next (repair, futures and agent autoplay) loads quietly and is adopted on switch; hovering a choice starts its clip a beat before the click.
+- **Healing**: errors retry with backoff (and the other tier); a connection that stops delivering is reopened; failed clips retry when back in view or back online. A spinner shows only while a wanted frame is late.
+- **Frames**: rigs copy a frame once per presented frame (`requestVideoFrameCallback`), not once per display refresh.
 
 ## Publish
 
@@ -31,7 +41,7 @@ Once, on GitHub: Settings → Pages → Source: GitHub Actions. The repository u
 
 ```bash
 ./serve.sh                                   # http://localhost:8766; replaces an earlier server of this page; --port N to change
-python3 tools/check_site.py                  # markup, links, atlases, scene, edit, world and film data, streamable bitrates
+python3 tools/check_site.py                  # markup, links, atlases, scene, edit, world and film data, streamable bitrates, sd tier, faststart
 export CHROME=../../flashdreams/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome
 ../../flashdreams/.venv/bin/python tools/check_browser.py   # every interaction at 1440 / 390, videos play, reduced motion, no JavaScript
 ../../flashdreams/.venv/bin/python tools/shots.py 1440 "#drive"   # look at one section
@@ -43,7 +53,7 @@ The server never lets the browser reuse page code (`no-store`) and tags every me
 
 ```
 index.html   the page
-src/         main.js wires everything. lens.js (hero), sections.js (data, repair, drive, film, figures),
+src/         main.js wires everything. media.js (tiers, network priority, healing), lens.js (hero), sections.js (data, repair, drive, film, figures),
              agent.js, futures.js, bev.js (top-down), rig.js (seven synchronized views), world.js (3D), charts.js, car.js
 tools/       build.py (assets), serve.py, check_site.py, check_browser.py, shots.py, export_figures.py, paper_data.py, release.sh
 assets/      built by tools/build.py
@@ -52,8 +62,10 @@ assets/      built by tools/build.py
 ## Rebuild assets
 
 ```bash
-../../flashdreams/.venv/bin/python tools/build.py [vendor fonts figures world bev media studio pool film] [names ...]
+../../flashdreams/.venv/bin/python tools/build.py [vendor fonts figures world bev media studio pool film lite] [names ...]
 ```
+
+Run `lite` after any step that re-encodes a page video: it rebuilds that clip's sd copy and its line in `tiers.json` (`build.py lite drive` for one clip).
 
 `studio` builds the agent atlases (`gen-<ticket>.mp4`: recorded over edited, each a full 7V layer) and the futures atlases (`cf-<case>.mp4`: one 7V layer per future); `pool` the search's candidate first frames. `media` builds the hero, montage, drive (7V), scenes and repairs (`fix-<mode>.mp4`, render / repair / recording at the restorer's native 3:2). `world` exports the 3D worlds, one per agent edit. `film` cuts the master at its acts into `assets/media/film/`.
 

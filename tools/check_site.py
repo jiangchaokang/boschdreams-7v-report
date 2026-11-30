@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Static integrity checks: one h1, ordered headings, alt text, local resources, atlases, scene and world data."""
 import json
+import struct
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -87,6 +88,68 @@ for name in AERIAL:
     assert len(t["ego3"]) == 5 * t["n"] == 5 * round(manifest[name].get("seconds", 18.9) * 10) and manifest[name]["size"] == [2560, 1408], name
 chapters = json.loads((A / "media/film/chapters.json").read_text())
 assert len(chapters) == 7 and all((ROOT / c["src"]).is_file() and (ROOT / c["src"]).with_suffix(".webp").is_file() for c in chapters), "film chapters"
+
+
+def mp4(path):
+    """(seconds, width, height, faststart) from the file's boxes: mvhd, the video tkhd, and moov ahead of mdat.
+    The top-level boxes must tile the file exactly, so a truncated upload fails."""
+    info, order, end = {}, [], 0
+
+    def boxes(data, lo, hi):
+        while lo + 8 <= hi:
+            size, kind = struct.unpack(">I4s", data[lo:lo + 8])
+            head = 16 if size == 1 else 8
+            size = struct.unpack(">Q", data[lo + 8:lo + 16])[0] if size == 1 else size or hi - lo
+            yield kind, lo + head, lo + size
+            lo += size
+
+    def walk(data, lo, hi):
+        for kind, a, b in boxes(data, lo, hi):
+            if kind in (b"trak", b"mdia"):
+                walk(data, a, b)
+            elif kind == b"mvhd":
+                v = data[a]
+                scale, dur = struct.unpack(">IQ" if v else ">II", data[a + (20 if v else 12):a + (32 if v else 20)])
+                info["seconds"] = dur / scale
+            elif kind == b"tkhd" and "width" not in info:
+                w, h = struct.unpack(">II", data[b - 8:b])
+                if w:
+                    info["width"], info["height"] = w >> 16, h >> 16
+
+    with path.open("rb") as f:
+        while head := f.read(16):
+            size, kind = struct.unpack(">I4s", head[:8])
+            size = struct.unpack(">Q", head[8:16])[0] if size == 1 else size
+            order.append(kind)
+            end += size
+            if kind == b"moov":
+                f.seek(-len(head), 1)
+                moov = f.read(size)
+                walk(moov, 8, len(moov))
+            elif not size:
+                break
+            else:
+                f.seek(size - len(head), 1)
+    assert end == path.stat().st_size, f"{path.name} is truncated"
+    return info["seconds"], info["width"], info["height"], order.index(b"moov") < order.index(b"mdat")
+
+
+# Two tiers per page video: as encoded, and sd at the tier's scale under media/sd/, capped so 2 Mbit/s plays it in real time.
+tiers = json.loads((A / "media/tiers.json").read_text())
+page_media = {"hero", "montage", "drive", *AERIAL, *set(page.clips) - {"seams", "ghosts", "road", "blur", "holes"}, *(f"gen-{c}" for c in AGENT),
+              *(f"cf-{c}" for c in FUTURES), *(f"static-{c}" for c in STATIC), *(f"fix-{f}" for f in ("seams", "ghosts", "road", "blur", "holes")),
+              *(c["src"][len("assets/media/"):-len(".mp4")] for c in chapters)}
+assert page_media <= set(tiers), f"no sd tier for {sorted(page_media - set(tiers))}"
+for key, t in tiers.items():
+    hd, sd = mp4(A / f"media/{key}.mp4"), mp4(A / f"media/sd/{key}.mp4")
+    assert hd[3] and sd[3], f"{key}: moov must precede mdat (faststart)"
+    assert abs(hd[0] - sd[0]) < 0.2, f"{key}: sd runs {sd[0]:.2f} s, hd {hd[0]:.2f} s"
+    assert (sd[1], sd[2]) == (round(hd[1] * t["k"]), round(hd[2] * t["k"])) and t["w"] == hd[1], f"{key}: sd is {sd[1]}x{sd[2]}"
+    kbps = (A / f"media/sd/{key}.mp4").stat().st_size * 8 / sd[0] / 1000
+    assert kbps < 1600 and t["sd"] < t["hd"], f"sd/{key} streams at {kbps:.0f} kbit/s"
+for f in [*(A / "media").glob("*.mp4"), *(A / "media/data").glob("*.mp4")]:
+    assert mp4(f)[3], f"{f.name}: moov must precede mdat (faststart)"
+assert not (A / "BoschDreams-technical-report.pdf").exists() and "staticrypt" not in (ROOT / ".github/workflows/deploy.yml").read_text().lower(), "the page is public; the report lives on arXiv"
 for f in ("vendor/three/three.module.js", "vendor/three/three.core.js", "vendor/three/addons/loaders/GLTFLoader.js", "models/sedanSports.glb",
           "vendor/gsap.min.js", "vendor/ScrollTrigger.min.js", "figures/bd.js", "figures/figs/fig6.js", "fonts/display-light.ttf", "fonts/mono-regular.ttf"):
     assert (A / f).is_file(), f"missing assets/{f}"

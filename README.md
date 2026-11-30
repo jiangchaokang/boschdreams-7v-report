@@ -11,11 +11,8 @@
   <a href="https://jiangchaokang.github.io/boschdreams-7v-report/">
     <img src="https://img.shields.io/badge/🌐_Interactive_Report-Live_Site-0A66C2?style=for-the-badge" alt="Interactive Report">
   </a>
-  <a href="https://github.com/jiangchaokang/boschdreams-7v-report/blob/main/assets/BoschDreams-technical-report.pdf">
-    <img src="https://img.shields.io/badge/📄_Technical_Report-PDF_(12.1_MB)-B31B1B?style=for-the-badge" alt="Technical Report PDF">
-  </a>
-  <a href="#-citation">
-    <img src="https://img.shields.io/badge/📚_arXiv-Coming_Soon-lightgrey?style=for-the-badge" alt="arXiv Coming Soon">
+  <a href="https://arxiv.org/pdf/2611.36334">
+    <img src="https://img.shields.io/badge/📄_Technical_Report-arXiv_2611.36334-B31B1B?style=for-the-badge" alt="Technical Report on arXiv">
   </a>
   <a href="./DOCS.md">
     <img src="https://img.shields.io/badge/🛠️_Repo_Docs-Architecture_%26_Tools-2EA44F?style=for-the-badge" alt="Technical Documentation">
@@ -39,12 +36,10 @@
 
 > [!IMPORTANT]
 > **View the Interactive Technical Report & Video Demos:**  
-> 👉 **Webpage:** https://jiangchaokang.github.io/boschdreams-7v-report/  
-> 🔐 **Access Password:** `*******` *(AES-256 protected)*
+> 👉 **Webpage:** https://jiangchaokang.github.io/boschdreams-7v-report/ *(open to everyone, no password)*
 >
 > **Read the Full Paper:**  
-> 👉 **Technical Report (PDF):** [View on GitHub](https://github.com/jiangchaokang/boschdreams-7v-report/blob/main/assets/BoschDreams-technical-report.pdf) | [Direct Download](https://raw.githubusercontent.com/jiangchaokang/boschdreams-7v-report/main/assets/BoschDreams-technical-report.pdf)  
-> ⏳ **arXiv Preprint:** *Coming soon — stay tuned!*
+> 👉 **Technical Report (arXiv):** https://arxiv.org/pdf/2611.36334
 
 <!-- TODO: Replace with a high-resolution teaser GIF or banner image of your 7-camera synchronized rollout -->
 <div align="center">
@@ -97,7 +92,7 @@
 
 ## 🎬 Interactive Demos
 
-All high-resolution interactive video demonstrations are hosted on the **[Project Webpage](https://jiangchaokang.github.io/boschdreams-7v-report/)** (password: `boschdreams`). Below is a guide to each demo showcase and the core capability it highlights:
+All high-resolution interactive video demonstrations are hosted on the **[Project Webpage](https://jiangchaokang.github.io/boschdreams-7v-report/)**. Every demo adapts to the visitor's connection, so it starts quickly even on slow links. Below is a guide to each demo showcase and the core capability it highlights:
 
 <!-- TODO: Update demo names, descriptions, and direct anchor links (if applicable) to match the exact sections on your webpage -->
 
@@ -115,7 +110,7 @@ All high-resolution interactive video demonstrations are hosted on the **[Projec
 
 BoschDreams 7V achieves state-of-the-art performance across visual generation quality, multi-view consistency, and downstream perception/simulation benchmarks.
 
-<!-- TODO: Replace placeholder metrics and baselines with the exact Table 1 / Table 2 results from BoschDreams-technical-report.pdf -->
+<!-- TODO: Replace placeholder metrics and baselines with the exact Table 1 / Table 2 results from the technical report -->
 
 | Method | Views | Resolution | FID ↓ | FVD ↓ | Multi-View Consistency ↑ | Downstream Metric ↑ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -123,36 +118,38 @@ BoschDreams 7V achieves state-of-the-art performance across visual generation qu
 | *Baseline B* | 6V / 7V | `TBD` | `—` | `—` | `—` | `—` |
 | **BoschDreams 7V (Ours)** | **7V** | **`TBD`** | **`TBD`** | **`TBD`** | **`TBD`** | **`TBD`** |
 
-> 📊 *For complete quantitative tables, ablation studies, and evaluation protocols, please consult Section `[X]` of our [Technical Report (PDF)](https://github.com/jiangchaokang/boschdreams-7v-report/blob/main/assets/BoschDreams-technical-report.pdf).*
+> 📊 *For complete quantitative tables, ablation studies, and evaluation protocols, please consult Section `[X]` of our [Technical Report (arXiv)](https://arxiv.org/pdf/2611.36334).*
 
 ---
 
 ## 📢 News & Roadmap
 
-- **[2026-XX]** 📄 Technical report PDF and password-protected interactive demo webpage are live!
-- **[Upcoming]** 📚 Release of the public **arXiv** preprint.
+- **[2026-11]** 📚 Technical report released on **arXiv**: https://arxiv.org/pdf/2611.36334
+- **[2026-11]** 🌐 The interactive demo webpage is now fully public, with adaptive-quality video streaming.
 - **[Upcoming]** 🧩 Additional interactive demos and evaluation details.
 
 ---
 
 ## 🛠️ Repository Architecture & Developer Guide
 
-Looking for repository structure, build scripts, AES-256 report encryption workflows, or asset optimization tips?  
+Looking for repository structure, build scripts, video tiers and streaming, or asset optimization tips?  
 👉 Please see the dedicated **[Technical & Repository Guide (`DOCS.md`)](./DOCS.md)**.
 
 ---
 
 ## 📝 Citation
 
-If you find **BoschDreams 7V** useful in your research or engineering work, please cite our technical report *(BibTeX will be updated with the official arXiv identifier upon release)*:
+If you find **BoschDreams 7V** useful in your research or engineering work, please cite our technical report:
 
 ```bibtex
 @techreport{boschdreams7v2026,
-  title       = {BoschDreams 7V: Seven Cameras, One Dreamed World},
-  author      = {Jiang, Chaokang and BoschDreams Team},
-  institution = {Robert Bosch (CN)},
-  year        = {2026},
-  note        = {Technical Report, arXiv coming soon}
+  title         = {BoschDreams-7V: Controllable Surround-View Video World Model for Long-Horizon Autonomous Driving},
+  author        = {Jiang, Chaokang and BoschDreams Team},
+  institution   = {Robert Bosch (CN)},
+  year          = {2026},
+  eprint        = {2611.36334},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/pdf/2611.36334}
 }
 ```
 

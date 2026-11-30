@@ -5,10 +5,11 @@ import { reduced } from "./rig.js";
 import { $, $$, setupFilm, setupScenes, setupReel, setupStatic, setupRepair, setupDrive, setupFigures, setupCopy, setupArxiv } from "./sections.js";
 import { setupAgent } from "./agent.js";
 import { setupFutures } from "./futures.js";
+import { initMedia } from "./media.js";
 
 gsap.registerPlugin(ScrollTrigger);
 const titleIn = primeHero();
-const manifest = await fetch("assets/media/manifest.json").then((r) => r.json());
+const [manifest] = await Promise.all([fetch("assets/media/manifest.json").then((r) => r.json()), initMedia()]);
 await Promise.race([document.fonts.ready, new Promise((ok) => setTimeout(ok, 600))]);
 setupArxiv();
 setupCar($(".hero"));

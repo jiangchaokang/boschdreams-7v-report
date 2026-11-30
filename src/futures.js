@@ -1,6 +1,7 @@
 import { Rig, SEVEN, blit, fit, dpr, reduced } from "./rig.js";
 import { drawMap, zoomable, EGO } from "./bev.js";
 import { $, $$, radios } from "./sections.js";
+import { intent } from "./media.js";
 
 const FPS = 10;
 // Each scene forks at one moment. Names, colours and what each decision means; every number comes from the trajectories.
@@ -178,6 +179,8 @@ export async function setupFutures(manifest) {
   });
   $(".cf-cases", root).innerHTML = order.map((k, i) => `<button type="button" role="radio" aria-checked="${!i}" data-case="${k}">${CASES[k].name}<small>${Object.keys(CASES[k].B).length} futures</small></button>`).join("");
   radios($(".cf-cases", root), (x) => { auto = false; show(x.dataset.case); });
+  rig.next = () => (auto ? `cf-${order[(order.indexOf(key) + 1) % order.length]}` : null);
+  $$(".cf-cases [role=radio]", root).forEach((x) => intent(x, () => `cf-${x.dataset.case}`, rig.el, (n) => rig.needOf(n)));
   $(".cf-back", root).addEventListener("click", () => mode("cols"));
   play.addEventListener("click", () => { cancelFork(); rig.toggle(); });
   rig.el.addEventListener("playstate", () => {

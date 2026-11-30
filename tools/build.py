@@ -7,6 +7,7 @@ Every tile is one stretch to the model's native size (as in training) plus one c
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -307,6 +308,55 @@ def film():
     (out / "chapters.json").write_text(json.dumps(chapters, indent=1) + "\n")
 
 
+def probe(mp4):
+    """(width, height, fps, seconds) of a video, read from ffmpeg's stream summary."""
+    err = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mp4)], capture_output=True, text=True).stderr
+    h, m, s = re.search(r"Duration: (\d+):(\d+):([\d.]+)", err).groups()
+    w, ht, fps = re.search(r"Video: .*?, (\d{2,5})x(\d{2,5}).*?, ([\d.]+) fps", err).groups()
+    return int(w), int(ht), float(fps), int(h) * 3600 + int(m) * 60 + float(s)
+
+
+SD_CAP = 1500  # kbit/s: every sd video streams in real time on a 2 Mbit/s link
+
+
+def lite(*only):
+    """The sd tier: every page video again at half size (the film at 720p) under assets/media/sd/, capped near 1.5 Mbit/s.
+    Atlases shrink by exactly 2 with an area filter, so no tile bleeds into its neighbour and every rect simply halves.
+    tiers.json lists each clip's bitrate per tier and the sd scale; the page picks a tier per load from it."""
+    m = json.loads((MEDIA / "manifest.json").read_text())
+    film = [c["src"].removeprefix("assets/media/").removesuffix(".mp4") for c in json.loads((MEDIA / "film/chapters.json").read_text())]
+    page = ["hero", "montage", "drive", *AERIAL, *SCENES, *(f"gen-{k}" for k in AGENT), *(f"cf-{k}" for k in FUTURES),
+            *(k for k in m if k.startswith("static-")), *(f"fix-{k}" for k in REPAIRS), *film]
+    tiers_file = MEDIA / "tiers.json"
+    tiers = json.loads(tiers_file.read_text()) if tiers_file.is_file() else {}
+    logs = Path(os.environ.get("TMPDIR", "/tmp")) / "bd-lite"
+    logs.mkdir(parents=True, exist_ok=True)
+
+    def one(key):
+        src, dst = MEDIA / f"{key}.mp4", MEDIA / "sd" / f"{key}.mp4"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        w, h, fps, sec = probe(src)
+        hd = src.stat().st_size * 8 / sec / 1000
+        is_film = key.startswith("film/")
+        if is_film:  # 720p; the soundtrack is copied untouched
+            k, vf, gop, audio = 1280 / w, "scale=1280:720:flags=lanczos", 60, ["-c:a", "copy"]
+            kbps = min(SD_CAP - 250, round(0.45 * hd))
+        else:  # bits per pixel near the hd atlases' at a quarter of the pixels; one keyframe per second for quick seeks
+            k, vf, gop, audio = 0.5, "scale=iw/2:ih/2:flags=area", 10, ["-an"]
+            kbps = min(SD_CAP, round(0.4 * hd), max(450, round(0.1 * w * h / 4 * fps / 1000)))
+        rate = ["-b:v", f"{kbps}k", "-maxrate", f"{round(kbps * 1.5)}k", "-bufsize", f"{2 * kbps}k"]
+        common = ["-vf", vf, "-c:v", "libx264", "-preset", "slow", *rate, "-g", gop, "-pix_fmt", "yuv420p", "-passlogfile", logs / key.replace("/", "_")]
+        run(["ffmpeg", "-v", "error", "-y", "-i", src, *common, "-pass", 1, "-an", "-f", "null", os.devnull])
+        run(["ffmpeg", "-v", "error", "-y", "-i", src, *common, "-pass", 2, *audio, "-movflags", "+faststart", dst])
+        sd = dst.stat().st_size * 8 / sec / 1000
+        print(f"sd/{key}.mp4 {w}x{h} -> {round(w * k)}x{round(h * k)}  {hd:.0f} -> {sd:.0f} kbit/s", flush=True)
+        return key, {"hd": round(hd), "sd": round(sd), "k": round(k, 4), "w": w}
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        tiers |= dict(pool.map(one, [k for k in page if not only or k in only]))
+    tiers_file.write_text(json.dumps(dict(sorted(tiers.items())), separators=(",", ":")) + "\n")
+
+
 # ---- the 3D vector world: map, ego and actors exported from world7v (what the serve cockpit draws) ----
 def world(*only):
     sys.path.insert(0, str(TOOLS7V.parents[1]))
@@ -448,10 +498,9 @@ def figures():
     shutil.copy2(HIW / "assets/math/index.js", t / "math.js")
     for folder in ("clip", "denoise", "math", "vec"):
         shutil.copytree(HIW / "assets" / folder, A / folder, dirs_exist_ok=True)
-    shutil.copy2(HIW / "latex/report.pdf", A / "BoschDreams-technical-report.pdf")
 
 
-STEPS = {"vendor": vendor, "fonts": fonts, "figures": figures, "world": world, "bev": bev, "media": media, "studio": studio, "pool": pool, "film": film}
+STEPS = {"vendor": vendor, "fonts": fonts, "figures": figures, "world": world, "bev": bev, "media": media, "studio": studio, "pool": pool, "film": film, "lite": lite}
 
 if __name__ == "__main__":
     step, *args = sys.argv[1:] or [None]

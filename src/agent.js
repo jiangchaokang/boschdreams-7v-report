@@ -2,6 +2,7 @@ import { Rig, SEVEN, blit, fit, dpr, reduced } from "./rig.js";
 import { drawMap, poseAt, EGO, COL } from "./bev.js";
 import { World, loadWorld, steer } from "./world.js";
 import { $, $$, radios } from "./sections.js";
+import { feed, intent } from "./media.js";
 
 const FPS = 10;
 // Six steps; each pairs what the agent does (left) with what it produces (right). Seconds per step in autoplay.
@@ -178,8 +179,7 @@ export async function setupAgent(manifest) {
     $(".pool", root).innerHTML = `<canvas class="pick"></canvas>` + Array.from({ length: 5 }, (_, j) => `<i style="background-image:url(assets/pool/${c.kind}.webp);background-position:${((j + 1) * 100) / 11}% 0"></i>`).join("");
     const t0 = Math.max(0, d.fe / FPS - 3);
     rig.setClip(`gen-${c.key}`, t0);
-    layout.src = `assets/media/layout-${c.key}.mp4`;
-    layout.load();
+    feed(layout, `layout-${c.key}`, { park: false });
     go(k);
   }
 
@@ -434,6 +434,8 @@ export async function setupAgent(manifest) {
     $("use", play).setAttribute("href", on ? "#i-pause" : "#i-play");
   };
   play.addEventListener("click", () => setAuto(!auto));
+  rig.next = () => (auto ? `gen-${TICKETS[(t + 1) % TICKETS.length].key}` : null);
+  tabs.forEach((b, i) => intent(b, () => `gen-${TICKETS[i].key}`, rig.el, (n) => rig.needOf(n)));
   rows.forEach((b, k) => b.addEventListener("click", () => { setAuto(false); go(k); }));
   tabs.forEach((b, i) => b.addEventListener("click", () => { setAuto(false); pick(i, s); }));
   radios($(".gen-pick", root), (b) => { userLayer = true; setLayer(b.dataset.layer); });

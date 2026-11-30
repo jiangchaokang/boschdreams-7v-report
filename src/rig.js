@@ -1,12 +1,18 @@
+import { feed, claim, drop, warm } from "./media.js";
+
 export const CAM = { FW: "Front", CR: "Right", RR: "Rear right", RT: "Rear", RL: "Rear left", CL: "Left", FT: "Tele" };
 export const SEVEN = ["CL", "FW", "FT", "CR", "RL", "RT", "RR"];
 export const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches || location.search.includes("still");
 export const dpr = () => Math.min(devicePixelRatio || 1, 2);
+export const FPS = 10;  // every atlas is encoded at 10 fps
+export const RVFC = "requestVideoFrameCallback" in HTMLVideoElement.prototype;
 
 // Cover-fit atlas rect r = [x, y, w, h] into a cw x ch canvas (tiles share the source aspect, so nothing is cut).
+// An sd frame is the atlas at scale img.k: its rects scale with it, one pixel in so no neighbouring tile bleeds in.
 export function blit(ctx, img, r, cw, ch) {
-  const s = Math.max(cw / r[2], ch / r[3]);
-  ctx.drawImage(img, r[0] + (r[2] - cw / s) / 2, r[1] + (r[3] - ch / s) / 2, cw / s, ch / s, 0, 0, cw, ch);
+  const k = img.k || 1, e = k < 1 ? 1 : 0, x = r[0] * k + e, y = r[1] * k + e, w = r[2] * k - 2 * e, h = r[3] * k - 2 * e;
+  const s = Math.max(cw / w, ch / h);
+  ctx.drawImage(img, x + (w - cw / s) / 2, y + (h - ch / s) / 2, cw / s, ch / s, 0, 0, cw, ch);
 }
 // Size a canvas to its box at device resolution; true when it changed.
 export function fit(cv) {
@@ -32,9 +38,10 @@ export class Rig {
       return b;
     });
     el.prepend(...this.tiles);
+    this.host = opts.watch || el;
     if (opts.swap) for (const t of this.tiles) t.addEventListener("click", () => this.focus(t.dataset.cam));
     new ResizeObserver(() => this.resize()).observe(el);
-    new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.sync(); }, { threshold: 0.02 }).observe(opts.watch || el);
+    new IntersectionObserver(([e]) => { this.visible = e.isIntersecting; this.sync(); }, { threshold: 0.02 }).observe(this.host);
     document.addEventListener("visibilitychange", () => this.sync());
     if (el.dataset.clip) this.setClip(el.dataset.clip);
   }
@@ -49,55 +56,73 @@ export class Rig {
     this.el.dispatchEvent(new Event("focus-cam"));
   }
 
+  // Device pixels per atlas pixel of the largest view, so a small rig streams the sd tier.
+  needOf(name) {
+    const clip = this.manifest[name] || {}, base = clip[this.layer] || clip.tiles || Object.values(clip).find((x) => x?.FW);
+    return Math.max(0, ...this.tiles.map((t) => (t.clientWidth * dpr()) / (base?.[t.dataset.cam]?.[2] || Infinity)));
+  }
+
   setClip(name, at = 0) {
     if (this.cur?.name === name) {
       if (at && Math.abs(this.cur.v.currentTime - at) > 0.2) this.time = at;
       this.sync();
       return;
     }
-    const v = Object.assign(document.createElement("video"), { muted: true, loop: this.loop, playsInline: true, preload: "auto", className: "vsrc" });
+    const need = this.needOf(name);
+    const v = claim(name, need) || Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
+    v.loop = this.loop;
     v.setAttribute("aria-hidden", "true");
-    v.src = `assets/media/${name}.mp4`;
+    drop(this.cur?.v);  // its last frame stays in the buffer until the new clip's first frame replaces it
     const poster = Object.assign(new Image(), { src: `assets/media/${name}.webp` });
-    const old = this.cur;
-    this.cur = { name, clip: this.manifest[name], v, poster, seek: at, lastT: -1 };
-    this.el.append(v);
+    const cur = (this.cur = { name, clip: this.manifest[name], v, poster, seek: at, lastF: -1, frameAt: 0, rvfc: 0, pumping: false });
+    if (v.parentNode !== this.el) this.el.append(v);
+    feed(v, name, { need, host: this.host, ui: this.el, onfull: () => {
+      const next = this.cur === cur && this.next?.();
+      if (next) warm(next, this.el, this.needOf(next));
+    } });
+    const show = () => { this.grab(v); this.onframe?.(v); };
+    // One copy per presented frame (requestVideoFrameCallback); the rAF pump only stands in where that is missing or throttled.
     const step = () => {
-      if (this.cur?.v !== v) return;
-      if (v.readyState >= 2) {
-        this.cur.lastT = v.currentTime;
-        this.grab(v);
-        this.onframe?.(v);
-      }
-      if ("requestVideoFrameCallback" in v) v.requestVideoFrameCallback(step);
+      if (this.cur !== cur) return;
+      cur.frameAt = performance.now();
+      cur.lastF = Math.floor(v.currentTime * FPS + 1e-3);
+      if (v.readyState >= 2) show();
+      cur.rvfc = v.requestVideoFrameCallback(step);
     };
-    const pump = () => {
-      if (this.cur?.v !== v) return;
-      if (!v.paused && v.readyState >= 2 && v.currentTime !== this.cur.lastT) {
-        this.cur.lastT = v.currentTime;
-        this.grab(v);
-        this.onframe?.(v);
-      }
-      if (this.visible && !document.hidden) requestAnimationFrame(pump);
+    const kick = () => {
+      if (!RVFC) return;
+      if (cur.rvfc) v.cancelVideoFrameCallback(cur.rvfc);
+      cur.rvfc = v.requestVideoFrameCallback(step);
     };
-    this.cur.pump = pump;
-    v.addEventListener("loadedmetadata", () => {
-      if (this.cur?.v === v && this.cur.seek) { v.currentTime = this.cur.seek; this.cur.seek = 0; }
-    }, { once: true });
-    v.addEventListener("loadeddata", () => {
-      if (old) { old.v.pause(); old.v.remove(); }
-      if (this.cur?.v !== v) return;
-      if (this.cur.seek) { v.currentTime = this.cur.seek; this.cur.seek = 0; }
-      step();
+    cur.pump = () => {
+      cur.pumping = false;
+      if (this.cur !== cur || !this.visible || document.hidden || v.paused) return;
+      const f = Math.floor(v.currentTime * FPS + 1e-3);
+      if (v.readyState >= 2 && f !== cur.lastF && performance.now() - cur.frameAt > 250) { cur.lastF = f; show(); }
+      cur.pumping = true;
+      requestAnimationFrame(cur.pump);
+    };
+    // Every (re)load of the element (first load, a retry, a tier switch, back from parking) lands here.
+    const meta = () => { if (this.cur === cur && cur.seek) { v.currentTime = cur.seek; cur.seek = 0; } };
+    const data = () => {
+      if (this.cur !== cur) return;
+      meta();
+      show();
+      kick();
       this.sync();
-    }, { once: true });
-    v.addEventListener("canplay", () => { if (this.cur?.v === v) this.sync(); });
-    v.addEventListener("seeked", () => { if (this.cur?.v === v && v.readyState >= 2) { this.cur.lastT = v.currentTime; this.grab(v); this.onframe?.(v); } });
+    };
+    v.addEventListener("loadedmetadata", meta);
+    v.addEventListener("loadeddata", data);
+    v.addEventListener("canplay", () => { if (this.cur === cur) this.sync(); });
+    v.addEventListener("seeked", () => { if (this.cur === cur && v.readyState >= 2) show(); });
     for (const t of ["play", "pause", "ended"]) v.addEventListener(t, () => {
-      if (t === "play" && this.cur?.v === v) requestAnimationFrame(pump);
+      if (this.cur !== cur) return;
+      if (t === "play") this.pumpOn();
       this.el.dispatchEvent(new Event(t === "ended" ? "ended" : "playstate"));
     });
-    poster.onload = () => this.cur?.v === v && v.readyState < 2 && this.grab(poster);
+    poster.onload = () => this.cur === cur && v.readyState < 2 && this.grab(poster);
+    if (v.readyState >= 1) meta();
+    if (v.readyState >= 2) data();
     this.sync();
   }
 
@@ -108,6 +133,7 @@ export class Rig {
     if (b.width !== w || b.height !== h) { Object.assign(b, { width: w, height: h }); this.bctx = b.getContext("2d", { alpha: false }); }
     (this.bctx || b.getContext("2d", { alpha: false })).drawImage(img, 0, 0);
     this.bufClip = this.cur.clip;
+    b.k = this.bufClip?.size ? w / this.bufClip.size[0] : 1;
     this.draw();
   }
 
@@ -120,12 +146,16 @@ export class Rig {
     else this.cur.seek = t;
   }
   toggle() { this.userPaused = this.playing; this.sync(); }
+  pumpOn() {
+    const cur = this.cur;
+    if (cur?.pump && !cur.pumping) { cur.pumping = true; requestAnimationFrame(cur.pump); }
+  }
   sync() {
     const v = this.cur?.v;
     if (!v) return;
     if (this.visible && !this.userPaused && !document.hidden) {
       if (v.paused) v.play().catch(() => {});
-      if (this.cur.pump) requestAnimationFrame(this.cur.pump);
+      this.pumpOn();
     } else if (!v.paused) v.pause();
   }
 

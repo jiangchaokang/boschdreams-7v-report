@@ -1,6 +1,7 @@
-import { Rig, SEVEN, CAM, blit, fit, reduced } from "./rig.js";
+import { Rig, SEVEN, CAM, FPS, RVFC, blit, fit, dpr, reduced } from "./rig.js";
 import { drawMap, fanAt, zoomable } from "./bev.js";
 import { World, loadWorld, steer } from "./world.js";
+import { feed, claim, drop, intent, prefetch, retier } from "./media.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -44,6 +45,7 @@ export function follow(rig, place, active = () => true) {
 }
 
 const clock = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`;
+const mediaKey = (src) => src.replace(/^assets\/media\//, "").replace(/\.mp4$/, "");
 
 // The film in chapters: one file per chapter so any chapter starts at once; the bar and the clock read the whole film.
 export async function setupFilm() {
@@ -57,6 +59,7 @@ export async function setupFilm() {
   const fills = $$(".segs b", box), items = $$("button", list);
   const at = (g) => Math.max(0, ch.findLastIndex((c) => g >= c.start));
   const now = () => ch[i].start + (v.currentTime || 0);
+  const need = () => (screen.clientWidth * dpr()) / 1920;
   const paint = () => {
     const g = now();
     fills.forEach((f, j) => f.style.transform = `scaleX(${j < i ? 1 : j > i ? 0 : Math.min(1, v.currentTime / ch[i].seconds)})`);
@@ -67,7 +70,7 @@ export async function setupFilm() {
   const load = (k, t = 0, go = !v.paused) => {
     i = Math.max(0, Math.min(ch.length - 1, k));
     v.poster = ch[i].src.replace(".mp4", ".webp");
-    v.src = ch[i].src;
+    feed(v, mediaKey(ch[i].src), { need: need(), host: screen, ui: screen, park: false });
     v.currentTime = t;
     v.defaultPlaybackRate = v.playbackRate = +rate.value;
     items.forEach((b, j) => b.toggleAttribute("aria-current", j === i));
@@ -111,6 +114,7 @@ export async function setupFilm() {
   let idle;
   screen.addEventListener("pointermove", () => { screen.classList.add("awake"); clearTimeout(idle); idle = setTimeout(() => screen.classList.remove("awake"), 2500); });
   new IntersectionObserver(([e]) => { if (!e.isIntersecting) v.pause(); }, { threshold: 0.2 }).observe(screen);
+  document.addEventListener("fullscreenchange", () => { if (document.fullscreenElement === screen) retier(v, need()); });
   volume(+level.value);
   load(0, 0, false);
 }
@@ -160,6 +164,7 @@ export function setupScenes(manifest) {
   cv.addEventListener("pointerleave", () => { hot = null; paint(true); });
   cv.addEventListener("click", (e) => { const c = fan(e); if (c && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 4) rig.focus(c); });
   follow(rig, (x) => { rig.wipe = x; rig.draw(); }, () => compare && hasLayout());
+  $$(".scene-pick [data-clip]", root).forEach((b) => intent(b, () => b.dataset.clip, el, (n) => rig.needOf(n)));
   $(".scene-pick [aria-checked=true]", root).click();
   return rig;
 }
@@ -262,6 +267,7 @@ export function setupStatic(manifest) {
     if (!buf) { buf = document.createElement("canvas"); bctx = buf.getContext("2d", { alpha: false }); }
     if (buf.width !== w || buf.height !== h) { buf.width = w; buf.height = h; }
     bctx.drawImage(img, 0, 0);
+    buf.k = clip?.size ? w / clip.size[0] : 1;
     drawFrame();
   };
 
@@ -277,33 +283,45 @@ export function setupStatic(manifest) {
       setPlayIcon(false);
     }
   };
-  let lastT = -1;
+  // Frames arrive by requestVideoFrameCallback; the pump drives the map's growth and stands in where frame callbacks are missing.
+  let lastFrame = -1, frameAt = 0, rvfc = 0;
+  const kick = (v) => {
+    if (!RVFC) return;
+    const step = () => { if (vid !== v) return; frameAt = performance.now(); if (v.readyState >= 2) grab(v); rvfc = v.requestVideoFrameCallback(step); };
+    if (rvfc) v.cancelVideoFrameCallback(rvfc);
+    rvfc = v.requestVideoFrameCallback(step);
+  };
   const pump = () => {
     raf = 0;
     if (!vid || !visible || document.hidden) return;
-    const growing = !reduced && performance.now() - switchAt < 700;
-    if (!vid.paused && vid.readyState >= 2 && vid.currentTime !== lastT) { lastT = vid.currentTime; grab(vid); }
+    const growing = !reduced && performance.now() - switchAt < 700, f = Math.floor((vid.currentTime || 0) * FPS + 1e-3);
+    if (!vid.paused && vid.readyState >= 2 && f !== lastFrame && performance.now() - frameAt > 250) { lastFrame = f; grab(vid); }
     else if (growing) paintBev(true);
     if (!vid.paused || growing) raf = requestAnimationFrame(pump);
   };
+  const cellNeed = () => (cells.base.FW.cv.clientWidth * dpr()) / 640;
 
   const loadRoad = async (key) => {
     if (curKey === key) return;
     curKey = key;
     switchAt = performance.now();
     lastPhase = -1;
-    const name = `static-${key}`;
+    const name = `static-${key}`, need = cellNeed();
     clip = manifest[name];
-    const old = vid;
-    const v = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", className: "vsrc" });
+    const v = claim(name, need) || Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
+    v.loop = true;
     v.setAttribute("aria-hidden", "true");
-    v.src = `assets/media/${name}.mp4`;
+    drop(vid);
     const poster = Object.assign(new Image(), { src: `assets/media/${name}.webp` });
-    vid = v; lastT = -1; lastF = -1;
-    root.append(v);
-    v.addEventListener("loadeddata", () => { if (old) { old.pause(); old.remove(); } if (vid === v) { grab(v); sync(); } }, { once: true });
+    vid = v; lastFrame = -1; lastF = -1; rvfc = 0;
+    if (v.parentNode !== root) root.append(v);
+    feed(v, name, { need, host: root, ui: $(".st-stack", root) });
+    const data = () => { if (vid === v) { grab(v); kick(v); sync(); } };
+    v.addEventListener("loadeddata", data);
+    v.addEventListener("canplay", () => { if (vid === v) sync(); });
     v.addEventListener("seeked", () => { if (vid === v) grab(v); });
     poster.onload = () => { if (vid === v && v.readyState < 2) grab(poster); };
+    if (v.readyState >= 2) data();
     sync();
     bev = bevs[key] ||= await fetch(`assets/bev/static-${key}.json`).then((r) => r.json());
     if (curKey !== key) return;
@@ -318,6 +336,7 @@ export function setupStatic(manifest) {
   };
 
   radios(pick, (b) => loadRoad(b.dataset.road));
+  $$("[data-road]", pick).forEach((b) => intent(b, () => `static-${b.dataset.road}`, root, cellNeed));
   toggle.addEventListener("click", () => { showOvl = !showOvl; toggle.setAttribute("aria-pressed", String(showOvl)); drawFrame(); });
   btnPlay.addEventListener("click", () => { userPaused = !userPaused; sync(); });
   btnReplay.addEventListener("click", () => { if (!vid) return; userPaused = false; vid.currentTime = 0; sync(); grab(vid); });
@@ -344,7 +363,7 @@ export async function setupReel() {
   const show = (k) => {
     i = k;
     chips.forEach((c, n) => { c.setAttribute("aria-pressed", String(n === k)); c.style.setProperty("--p", 0); });
-    v.src = items[k].src;
+    feed(v, mediaKey(items[k].src), { host: box, ui: box, park: false, onfull: () => prefetch(mediaKey(items[(k + 1) % items.length].src)) });
     if (visible) v.play().catch(() => {});
   };
   chips.forEach((c, k) => c.addEventListener("click", () => show(k)));
@@ -369,6 +388,8 @@ export async function setupRepair(manifest) {
     stats.innerHTML = f ? `<div><dt>PSNR</dt><dd><b>${f.psnr[0]} → ${f.psnr[1]} dB</b><span>+${(f.psnr[1] - f.psnr[0]).toFixed(2)}</span></dd></div><div><dt>LPIPS</dt><dd>${pc(...f.lpips)}</dd></div><div><dt>FVD</dt><dd>${pc(...f.fvd)}</dd></div><div><dt>BEV feature distance</dt><dd>${pc(...f.fbd)}</dd></div>` : "";
   };
   rig.onframe = (v) => cur.style.setProperty("--p", v.currentTime / (v.duration || 8.7));
+  rig.next = () => (pinned ? null : `fix-${chips[(chips.indexOf(cur) + 1) % chips.length].dataset.clip}`);
+  chips.forEach((c) => intent(c, () => `fix-${c.dataset.clip}`, rig.el, (n) => rig.needOf(n)));
   rig.el.addEventListener("ended", () => { if (pinned) { rig.time = 0; rig.sync(); } else chips[(chips.indexOf(cur) + 1) % chips.length].click(); });
   radios($(".fix-pick", root), show);
   chips.forEach((c) => c.addEventListener("pointerdown", () => { pinned = true; }));
@@ -470,6 +491,7 @@ export async function setupDrive(manifest) {
   const zoomBy = steer({ get zoom() { return world.zoom; }, set zoom(z) { world.zoom = z; }, orbit: (dx, dy) => world.orbit(dx, dy) }, stage, () => { touched = performance.now(); });
   $$(".drive-stage .zoom [data-z]", root).forEach((b) => b.addEventListener("click", () => zoomBy(+b.dataset.z)));
   radios($(".drive-pick", root), (b) => mount(b.dataset.take));
+  $$(".drive-pick [data-take]", root).forEach((b) => intent(b, () => b.dataset.take, rig.el, (n) => rig.needOf(n)));
   const layer = $(".drive-layer", root);
   layer.addEventListener("click", () => {
     const on = layer.getAttribute("aria-pressed") !== "true";

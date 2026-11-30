@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BoschDreams 7V — Seven cameras. One dreamed world.</title>
   <meta name="description" content="BoschDreams-7V: a real-time world model that generates all seven cameras of a car from a vector layout, and an AI agent that turns failure tickets into worlds to train and test in.">
-  <!-- The technical report on arXiv: put the abs URL here and every arXiv link on the page goes live. -->
-  <meta name="arxiv" content="">
+  <!-- The technical report on arXiv: every .arxiv link on the page takes this URL. -->
+  <meta name="arxiv" content="https://arxiv.org/pdf/2611.36334">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="src/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/media/manifest.json" as="fetch" crossorigin>
+  <link rel="preload" href="assets/media/tiers.json" as="fetch" crossorigin>
   <meta property="og:title" content="BoschDreams 7V">
   <meta property="og:description" content="Seven cameras. One dreamed world.">
   <meta property="og:image" content="assets/media/hero.webp">
@@ -34,8 +35,7 @@
     <a class="brand" href="#top"><span class="b">Bosch</span><span class="d">Dreams</span><sup>7V</sup></a>
     <nav class="nav" aria-label="Sections"><a href="#film">Film</a><a href="#data">Data</a><a href="#agent">Agent</a><a href="#futures">Futures</a><a href="#drive">Drive</a><a href="#static">Static</a><a href="#repair">Repair</a><a href="#inside">Inside</a><a href="#experiments">Experiments</a></nav>
     <div class="bar-act">
-      <a class="pill" href="assets/BoschDreams-technical-report.pdf" target="_blank" rel="noopener">Paper<svg class="icon"><use href="#i-out"/></svg></a>
-      <a class="pill arxiv" href="#" target="_blank" rel="noopener">arXiv<svg class="icon"><use href="#i-out"/></svg></a>
+      <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener" aria-label="Read the technical report on arXiv (PDF)">Paper<small>arXiv</small><svg class="icon"><use href="#i-out"/></svg></a>
     </div>
   </header>
 
@@ -58,6 +58,7 @@
       <div class="hero-copy">
         <p class="hero-sub">Seven cameras. One dreamed world.</p>
         <p class="hero-line">A world model that films all seven cameras of a car from a vector map, and an agent that turns every road failure into a world to train and test in.</p>
+        <a class="pill hero-paper arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener">Read the technical report<small>arXiv</small><svg class="icon"><use href="#i-out"/></svg></a>
       </div>
       <div class="hero-foot">
         <p class="modes-cap" aria-live="polite"></p>
@@ -364,8 +365,7 @@
         <p>State-decoupled, memory-aware autoregressive diffusion streaming seven synchronized cameras in closed loop.</p>
       </div>
       <nav class="foot-act" aria-label="Report">
-        <a class="pill main" href="assets/BoschDreams-technical-report.pdf" target="_blank" rel="noopener">Technical report (PDF)<svg class="icon"><use href="#i-out"/></svg></a>
-        <a class="pill arxiv" href="#" target="_blank" rel="noopener">arXiv<svg class="icon"><use href="#i-out"/></svg></a>
+        <a class="pill main arxiv" href="https://arxiv.org/pdf/2611.36334" target="_blank" rel="noopener">Technical report · arXiv<svg class="icon"><use href="#i-out"/></svg></a>
         <a class="pill" href="#film">Watch the film<svg class="icon"><use href="#i-play"/></svg></a>
       </nav>
     </div>
@@ -382,12 +382,15 @@
       <section aria-labelledby="cite-title">
         <h3 id="cite-title">Cite</h3>
         <pre class="bib" id="bibtex" tabindex="0">@techreport{boschdreams2026,
-  title       = {BoschDreams-7V: Controllable Video World Model
-                 for Long-Horizon Driving},
-  author      = {{Bosch XC World Model Team}},
-  institution = {Robert Bosch GmbH},
-  type        = {Technical Report},
-  year        = {2026}
+  title         = {BoschDreams-7V: Controllable Surround-View Video World Model
+                   for Long-Horizon Autonomous Driving},
+  author        = {{Bosch XC World Model Team}},
+  institution   = {Robert Bosch GmbH},
+  type          = {Technical Report},
+  year          = {2026},
+  eprint        = {2611.36334},
+  archivePrefix = {arXiv},
+  url           = {https://arxiv.org/pdf/2611.36334}
 }</pre>
         <button class="pill copy" type="button">Copy BibTeX</button>
       </section>
