@@ -65,6 +65,7 @@ def desktop(b):
     assert page.get_attribute("#scene-rig", "data-view") == "split"
     page.wait_for_timeout(500)
     assert all(n > 50 for n in page.eval_on_selector_all("#scene-rig canvas", f"cs => cs.map({painted})"))
+    assert not page.evaluate("[...document.querySelectorAll('video')].some((v) => (v.getAttribute('src') || '').includes('/sd/'))"), "full quality is the default; sd is only a fallback"
     page.locator('#scene-rig .tile[data-slot="RT"]').press("Enter")
     assert page.get_attribute('#scene-rig .tile[data-slot="FW"]', "data-cam") == "RT"
     page.screenshot(path=OUT / "data.png")

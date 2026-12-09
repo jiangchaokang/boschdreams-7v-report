@@ -1,5 +1,5 @@
 import { World, FANS, loadWorld } from "./world.js";
-import { CAM, dpr, reduced } from "./rig.js";
+import { CAM, reduced } from "./rig.js";
 import { feed } from "./media.js";
 
 const MODES = ["world", "layout", "dream", "seven"];
@@ -61,10 +61,8 @@ export async function setupHero(manifest, titleIn) {
   const video = Object.assign(document.createElement("video"), { muted: true, loop: true, playsInline: true, preload: "auto", className: "vsrc" });
   const montage = Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
   root.append(video, montage);
-  // The lens shows a square crop 0.9 (montage 0.95) of a 704 px tall view, at device resolution.
-  const lensPx = lens.clientWidth * dpr();
-  feed(video, "hero", { need: lensPx / (clip.tiles.FW[3] * 0.9), host: root });
-  feed(montage, "montage", { need: lensPx / (manifest.montage.size[1] * 0.95), host: root });
+  feed(video, "hero", { host: root });
+  feed(montage, "montage", { host: root });
   const hb = buffer(video, "assets/media/hero.webp", clip.size[0]), mb = buffer(montage, null, manifest.montage.size[0]);
   const world = new World(lens.querySelector(".lens-world"), await loadWorld("crosswalk"));
   const st = { mode: "world", show: 0, ripple: 0, sat: 0, montage: 0, punch: 1 };

@@ -89,7 +89,7 @@ const speedOf = (P) => P.map((_, i) => { const a = P[Math.max(0, i - 2)], b = P[
 
 export async function setupAgent(manifest) {
   const root = $("#agent"), stage = $(".ag-stage", root), panes = $$(".st", stage), steps = $(".steps", root);
-  const rig = new Rig($("#agent-rig"), manifest, { order: SEVEN, layer: "edit", watch: stage, userPaused: true });
+  const rig = new Rig($("#agent-rig"), manifest, { order: SEVEN, layer: "edit", watch: stage, ui: stage, userPaused: true });
   const cv = (s) => $(s, root), readMap = cv(".read-map"), pip = cv(".read-pip"), readSpeed = cv(".read-speed"), field = cv(".field"), designMap = cv(".design-map"), designSpeed = cv(".design-speed");
   const verifyMap = cv(".verify-map"), layout = cv(".sim video"), trainMap = cv(".train-map"), trainSpeed = cv(".train-speed"), worldBox = cv(".gen-world");
   layout.loop = true;
@@ -435,7 +435,7 @@ export async function setupAgent(manifest) {
   };
   play.addEventListener("click", () => setAuto(!auto));
   rig.next = () => (auto ? `gen-${TICKETS[(t + 1) % TICKETS.length].key}` : null);
-  tabs.forEach((b, i) => intent(b, () => `gen-${TICKETS[i].key}`, rig.el, (n) => rig.needOf(n)));
+  tabs.forEach((b, i) => intent(b, () => `gen-${TICKETS[i].key}`, rig.el));
   rows.forEach((b, k) => b.addEventListener("click", () => { setAuto(false); go(k); }));
   tabs.forEach((b, i) => b.addEventListener("click", () => { setAuto(false); pick(i, s); }));
   radios($(".gen-pick", root), (b) => { userLayer = true; setLayer(b.dataset.layer); });

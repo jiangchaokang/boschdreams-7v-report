@@ -1,16 +1,16 @@
 /* Every video on the page streams through here.
-   Each clip exists in two tiers: as encoded (hd) and at half size with its bitrate capped near 1.5 Mbit/s (sd; the film
-   at 720p), so a 2 Mbit/s link plays any sd clip in real time. A load takes sd when the screen cannot show more than sd
-   holds or the link cannot carry hd in real time; a stall drops the session to sd for two minutes. Only videos near the
-   viewport use the network, the clip a section shows next arrives while the reader watches this one, and network errors
-   and stalls heal themselves. */
+   Each clip exists in two tiers: as encoded (hd, the default) and a fallback at half size capped near 1.5 Mbit/s (sd; the
+   film at 720p) that any 2 Mbit/s link plays in real time. A load takes sd only when the visitor asked for less data
+   (Save-Data, 2g) or hd actually stalled; the stall holds sd for a while (longer each time) and a fast download brings
+   hd back. A bar over each video shows how much of it has arrived. Only videos near the viewport use the network, the
+   clip a section shows next arrives while the reader watches this one, and errors and stalled connections heal. */
 const conn = navigator.connection || {};
 const NEAR = "150% 0px";  // nearer than this a video keeps loading; further away it parks (stops downloading) after PARK
-const PARK = 2500, SLOW_START = 4000, REBUFFER = 1500, STUCK = 8000, HOLD = 120000, HEADROOM = 1.3, TRIES = 6, AHEAD = 4, CALM = 3000;
-const S = { tiers: {}, bps: 0, hold: 0, tight: -1e9, warm: new Map(), feeds: new Set(), fetched: new Set() };
-const feeds = new WeakMap(), hosts = new Map();
+const PARK = 2500, SLOW_START = 4000, REBUFFER = 1500, STUCK = 8000, HOLD = 45000, FAST = 1.5, TRIES = 6, AHEAD = 4, CALM = 3000, SHOW_BAR = 250;
+const S = { tiers: {}, hold: 0, demoted: 0, tight: -1e9, warm: new Map(), feeds: new Set(), fetched: new Set() };
+const feeds = new WeakMap(), hosts = new Map(), bars = new WeakMap();
 const noop = () => {};
-const lean = () => conn.saveData || /2g|3g/.test(conn.effectiveType || "");
+const lean = () => conn.saveData || /^(slow-)?2g$/.test(conn.effectiveType || "");
 const tight = () => performance.now() - S.tight < CALM;
 // Seconds buffered past the playhead.
 const ahead = (v) => {
@@ -18,47 +18,35 @@ const ahead = (v) => {
   for (let i = 0; i < b.length; i++) if (b.start(i) <= t + 0.1 && b.end(i) > t) return b.end(i) - t;
   return 0;
 };
+// Seconds of the clip downloaded so far, wherever the ranges lie.
+const covered = (v) => {
+  let s = 0;
+  for (let i = 0; i < v.buffered.length; i++) s += v.buffered.end(i) - v.buffered.start(i);
+  return s;
+};
 
 export const url = (key, tier) => `assets/media/${tier === "sd" ? "sd/" : ""}${key}.mp4`;
 
 export async function initMedia() {
   S.tiers = await fetch("assets/media/tiers.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
-  S.bps = Math.max(startupRate(), (conn.downlink || 0) * 1e6);
-  setInterval(watch, 500);
+  setInterval(watch, 400);
   addEventListener("online", () => S.feeds.forEach((f) => f.failed && f.retry(0)));
 }
 
-// A first guess at the link: the page's own files, bytes over the time any of them was arriving.
-function startupRate() {
-  const es = performance.getEntriesByType("resource").filter((e) => e.transferSize > 30000 && e.responseEnd > e.responseStart)
-    .sort((a, b) => a.responseStart - b.responseStart);
-  let bytes = 0, busy = 0, end = 0;
-  for (const e of es) {
-    bytes += e.transferSize;
-    busy += Math.max(0, e.responseEnd - Math.max(e.responseStart, end));
-    end = Math.max(end, e.responseEnd);
-  }
-  return busy > 30 ? (bytes * 8 * 1000) / busy : 0;
-}
-const sample = (bps) => { S.bps = S.bps ? 0.5 * S.bps + 0.5 * Math.min(bps, 2e8) : bps; };
-
-// need: device pixels per hd source pixel of the largest view (0 when unknown).
-export function pick(key, need = 0) {
-  const t = S.tiers[key];
-  if (!t?.sd) return "hd";
-  if (lean() || (need > 0 && need <= t.k * 1.25) || performance.now() < S.hold) return "sd";
-  return S.bps && S.bps < t.hd * 1000 * HEADROOM ? "sd" : "hd";
+export function pick(key) {
+  return S.tiers[key]?.sd && (lean() || performance.now() < S.hold) ? "sd" : "hd";
 }
 
 class Feed {
   constructor(v) {
     this.v = v;
     const on = (type, fn) => v.addEventListener(type, fn);
-    on("loadedmetadata", () => { if (this.at != null) { v.currentTime = this.at; this.at = null; } });
+    on("loadedmetadata", () => { if (this.at != null) { v.currentTime = this.at; this.at = null; } this.paint(); });
     on("loadeddata", () => { this.first = true; this.tries = 0; this.failed = false; this.busy(false); });
     on("timeupdate", () => { if (this.at == null && v.readyState >= 2) this.t = v.currentTime; });
-    on("progress", () => { this.seen = performance.now(); this.check(); });
-    on("suspend", () => { if (!this.done) this.throttled = true; });
+    on("progress", () => { this.seen = performance.now(); this.idle = false; this.check(); this.probe(); this.paint(); });
+    on("loadstart", () => { this.idle = false; });
+    on("suspend", () => { if (!this.done) { this.throttled = true; this.idle = true; this.check(); this.paint(); } });
     on("waiting", () => { this.waiting ||= performance.now(); });
     for (const type of ["playing", "canplay", "pause"]) on(type, () => { this.waiting = 0; });
     on("play", () => { this.want = true; if (!this.first) this.asked = performance.now(); if (this.parked && this.near) this.unpark(); });
@@ -68,9 +56,10 @@ class Feed {
 
   load(tier, at = null, resume = this.want) {
     const v = this.v, now = performance.now();
-    Object.assign(this, { tier, at, first: false, done: false, throttled: false, waiting: 0, start: now, asked: now, seen: now });
+    Object.assign(this, { tier, at, first: false, done: false, throttled: false, idle: false, probed: false, waiting: 0, start: now, asked: now, seen: now });
     v.src = url(this.key, tier);
     if (resume) v.play().catch(noop);
+    this.paint();
   }
   // Same clip, other tier (or the same one again), from where it is now.
   swap(tier) { this.restored = true; this.load(tier, this.v.readyState >= 1 ? this.v.currentTime : this.at, this.want); }
@@ -89,16 +78,49 @@ class Feed {
   }
 
   get full() {
-    const v = this.v, b = v.buffered, d = v.duration;
-    return d > 0 && b.length === 1 && b.start(0) <= 0.25 && b.end(0) >= d - 0.3;
+    const d = this.v.duration;
+    return d > 0 && covered(this.v) >= d - 0.3;
   }
-  // Fully downloaded: an honest throughput sample when nothing throttled or cached it, and time to fetch what comes next.
+  // Downloaded, or the browser paused fetching with plenty buffered (it stops about 15 s ahead): time to fetch what comes next.
   check() {
-    if (this.done || !this.full) return;
+    if (this.done || !(this.full || (this.idle && covered(this.v) >= 10))) return;
     this.done = true;
-    const t = S.tiers[this.key], secs = (performance.now() - this.start) / 1000;
-    if (t && !this.throttled && !this.restored && secs > 0.2) sample((t[this.tier] * 1000 * this.v.duration) / secs);
+    this.paint();
     this.onfull?.();
+  }
+
+  // A lite clip that fills quickly shows the link has recovered: bring hd back, from where it is (once ~6 s have arrived).
+  probe() {
+    const t = S.tiers[this.key], v = this.v, c = covered(v);
+    if (this.probed || this.tier !== "sd" || !t || lean() || S.demoted >= 3 || this.restored || !this.near || !(v.duration > 0) || c < Math.min(6, v.duration - 0.3)) return;
+    this.probed = true;
+    if ((t.sd * 1000 * c) / Math.max(0.2, (performance.now() - this.start) / 1000) > t.hd * 1000 * FAST) {
+      S.hold = 0;
+      this.swap("hd");
+    }
+  }
+
+  // The bar over the video: shown while its download is in progress, with how much has arrived.
+  paint() {
+    const ui = this.ui;
+    if (!ui) return;
+    const v = this.v, t = S.tiers[this.key], d = v.duration, now = performance.now();
+    const show = !this.parked && !this.dead && !this.failed && !this.done && !this.idle && !!v.getAttribute("src") && now - this.start > SHOW_BAR;
+    ui.classList.toggle("loading", show);
+    if (!show) return;
+    let bar = bars.get(ui);
+    if (!bar) {
+      bar = Object.assign(document.createElement("div"), { className: "ld", innerHTML: "<b></b><em></em>" });
+      bar.setAttribute("aria-hidden", "true");
+      ui.append(bar);
+      bars.set(ui, bar);
+    }
+    const frac = d > 0 ? Math.min(1, covered(v) / d) : 0, mb = t && d > 0 ? (t[this.tier] * d) / 8000 : 0;
+    const text = d > 0
+      ? `Loading ${Math.floor(frac * 100)}%${mb ? ` \u00b7 ${(frac * mb).toFixed(1)} of ${mb.toFixed(1)} MB` : ""}${this.tier === "sd" ? (lean() ? " \u00b7 data saver" : " \u00b7 lite quality") : ""}`
+      : "Loading\u2026";
+    bar.style.setProperty("--ld", frac.toFixed(3));
+    if (bar.lastChild.textContent !== text) bar.lastChild.textContent = text;
   }
 
   park(yielding = false) {
@@ -108,12 +130,13 @@ class Feed {
     v.removeAttribute("src");
     v.load();
     this.busy(false);
+    this.paint();
   }
   unpark() {
     if (!this.parked || (this.yielded && !this.want && !this.onScreen() && tight())) return;
     this.parked = this.yielded = false;
     this.restored = true;
-    this.load(pick(this.key, this.need), this.at, this.resume || this.want);
+    this.load(pick(this.key), this.at, this.resume || this.want);
   }
 
   busy(on) {
@@ -154,29 +177,21 @@ function attach(f, host) {
 
 // One supervisor per element: give it a clip and it streams the right tier, gated by `host`'s distance to the viewport,
 // with a spinner on `ui` while a wanted frame is late. The caller keeps owning play/pause and its own seeks.
-export function feed(v, key, { need = 0, host = v.parentElement, ui = null, park = true, onfull = null } = {}) {
+export function feed(v, key, { host = v.parentElement, ui = null, park = true, onfull = null } = {}) {
   let f = feeds.get(v);
   if (!f) feeds.set(v, (f = new Feed(v)));
-  Object.assign(f, { key, need, ui, parkable: park, onfull, tries: 0, failed: false, dead: false, parked: false, restored: false });
+  Object.assign(f, { key, ui, parkable: park, onfull, tries: 0, failed: false, dead: false, parked: false, restored: false });
   S.feeds.add(f);
   if (host) attach(f, host);
-  const tier = pick(key, need);
+  const tier = pick(key);
   const have = [tier, tier === "hd" ? "sd" : "hd"].find((x) => v.getAttribute("src") === url(key, x));
   if (have) {  // already loading (a prefetched element, or the same clip again)
     const now = performance.now();
-    Object.assign(f, { tier: have, at: null, first: v.readyState >= 2, done: false, start: now, asked: now, seen: now, restored: true });
+    Object.assign(f, { tier: have, at: null, first: v.readyState >= 2, done: false, idle: false, start: now, asked: now, seen: now, restored: true });
     f.check();
+    f.paint();
   } else f.load(tier);
   return f;
-}
-
-// Switch tier if the screen now needs another one (the film entering full screen).
-export function retier(v, need) {
-  const f = feeds.get(v);
-  if (!f || f.parked || f.dead) return;
-  f.need = need;
-  const tier = pick(f.key, need);
-  if (tier !== f.tier) f.swap(tier);
 }
 
 // Stop a video's download now (a removed element otherwise keeps loading until it is collected).
@@ -188,6 +203,7 @@ export function drop(v) {
     clearTimeout(f.timer);
     clearTimeout(f.parkTimer);
     f.busy(false);
+    f.paint();
     S.feeds.delete(f);
     hosts.get(f.host)?.feeds.delete(f);
   }
@@ -198,9 +214,9 @@ export function drop(v) {
 }
 
 // The next clip a section will show, loaded quietly into `host` so it starts at once; claim() hands it over.
-export function warm(key, host, need = 0) {
+export function warm(key, host) {
   if (!key || !host || lean() || tight() || S.warm.has(key)) return;
-  const tier = pick(key, need);
+  const tier = pick(key);
   if (["hd", "sd"].some((x) => host.querySelector(`video[src="${url(key, x)}"]`))) return;
   const v = Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
   v.setAttribute("aria-hidden", "true");
@@ -209,20 +225,20 @@ export function warm(key, host, need = 0) {
   S.warm.set(key, { v, tier });
   for (const [k, w] of S.warm) if (S.warm.size > 2) { S.warm.delete(k); drop(w.v); }
 }
-export function claim(key, need = 0) {
+export function claim(key) {
   const w = S.warm.get(key);
   if (!w) return null;
   S.warm.delete(key);
-  if (w.tier === pick(key, need) || w.v.readyState >= 3) return w.v;
+  if (w.tier === pick(key) || w.v.readyState >= 3) return w.v;
   drop(w.v);
   return null;
 }
 // A pointer resting on a choice starts loading what it will show, a beat before the click lands.
-export function intent(el, keyOf, host, needOf = () => 0) {
+export function intent(el, keyOf, host) {
   let timer = 0;
   el.addEventListener("pointerenter", (e) => {
     if (e.pointerType !== "mouse" || performance.now() < S.hold) return;
-    timer = setTimeout(() => { const k = keyOf(); warm(k, host, needOf(k)); }, 90);
+    timer = setTimeout(() => warm(keyOf(), host), 90);
   });
   for (const type of ["pointerleave", "pointerdown"]) el.addEventListener(type, () => clearTimeout(timer));
 }
@@ -234,8 +250,8 @@ export function prefetch(key) {
   fetch(u, { priority: "low" }).then((r) => r.blob()).catch(() => S.fetched.delete(u));
 }
 
-// Every half second: the network goes to what the reader is watching (an off-screen video still loading yields while a
-// watched one is short of buffer), spinners, slow starts and rebuffers (hd → sd), and connections that stopped delivering.
+// Every 0.4 s: the network goes to what the reader is watching (an off-screen video still loading yields while a
+// watched one is short of buffer), the progress bar and spinner, a stall (hd → sd), and connections that stopped delivering.
 function watch() {
   const now = performance.now();
   for (const f of S.feeds) {
@@ -249,13 +265,14 @@ function watch() {
       continue;
     }
     if (tight() && !f.want && !f.onScreen()) f.park(true);
+    f.paint();
     if (f.parked || f.failed || !v.getAttribute("src")) { f.busy(false); continue; }
     const late = !f.want ? 0 : !f.first ? now - f.asked : f.waiting ? now - f.waiting : 0;
     f.busy(late > 400);
     const t = S.tiers[f.key];
     if (f.tier === "hd" && t?.sd && f.near && late > (f.first ? REBUFFER : SLOW_START)) {
-      S.hold = now + HOLD;
-      S.bps = Math.min(S.bps || Infinity, t.hd * 1000);
+      if (now >= S.hold) S.demoted++;
+      S.hold = Math.max(S.hold, now + HOLD * 2 ** Math.min(S.demoted - 1, 4));  // each new stall holds sd twice as long
       f.swap("sd");
     } else if (late > STUCK && now - f.seen > STUCK - 2000) {
       if (++f.tries > TRIES) { f.failed = true; f.busy(false); } else f.swap(f.tier);

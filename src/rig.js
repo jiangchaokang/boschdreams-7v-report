@@ -56,29 +56,22 @@ export class Rig {
     this.el.dispatchEvent(new Event("focus-cam"));
   }
 
-  // Device pixels per atlas pixel of the largest view, so a small rig streams the sd tier.
-  needOf(name) {
-    const clip = this.manifest[name] || {}, base = clip[this.layer] || clip.tiles || Object.values(clip).find((x) => x?.FW);
-    return Math.max(0, ...this.tiles.map((t) => (t.clientWidth * dpr()) / (base?.[t.dataset.cam]?.[2] || Infinity)));
-  }
-
   setClip(name, at = 0) {
     if (this.cur?.name === name) {
       if (at && Math.abs(this.cur.v.currentTime - at) > 0.2) this.time = at;
       this.sync();
       return;
     }
-    const need = this.needOf(name);
-    const v = claim(name, need) || Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
+    const v = claim(name) || Object.assign(document.createElement("video"), { muted: true, playsInline: true, preload: "auto", className: "vsrc" });
     v.loop = this.loop;
     v.setAttribute("aria-hidden", "true");
     drop(this.cur?.v);  // its last frame stays in the buffer until the new clip's first frame replaces it
     const poster = Object.assign(new Image(), { src: `assets/media/${name}.webp` });
     const cur = (this.cur = { name, clip: this.manifest[name], v, poster, seek: at, lastF: -1, frameAt: 0, rvfc: 0, pumping: false });
     if (v.parentNode !== this.el) this.el.append(v);
-    feed(v, name, { need, host: this.host, ui: this.el, onfull: () => {
+    feed(v, name, { host: this.host, ui: this.ui || this.el, onfull: () => {
       const next = this.cur === cur && this.next?.();
-      if (next) warm(next, this.el, this.needOf(next));
+      if (next) warm(next, this.el);
     } });
     const show = () => { this.grab(v); this.onframe?.(v); };
     // One copy per presented frame (requestVideoFrameCallback); the rAF pump only stands in where that is missing or throttled.

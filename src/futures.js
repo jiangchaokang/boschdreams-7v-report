@@ -22,7 +22,7 @@ const along = (p) => { let s = 0; return p.map((q, i) => (i ? (s += Math.hypot(q
 export async function setupFutures(manifest) {
   const root = $("#futures"), stageEl = $(".cf-stage", root), cols = $(".cf-cols", root), map = $(".cf-map", root), tree = $(".tree canvas", root);
   const pulse = $(".cf-pulse", root), play = $(".cf-play", root), box = $(".cf-bars", root);
-  const rig = new Rig($("#cf-rig"), manifest, { order: SEVEN, loop: false, watch: root });
+  const rig = new Rig($("#cf-rig"), manifest, { order: SEVEN, loop: false, watch: root, ui: stageEl });
   const data = {}, zoom = { span: 70, px: 0, py: 0 };
   let key, c, m, keys = [], br, cells = [], S = {}, forked = 0, armed = true, token = 0, auto = true, seen = false, forkTween = null, forkTimer = 0;
   const cancelFork = () => { forkTween?.kill(); forkTween = null; clearTimeout(forkTimer); pulse.classList.remove("on"); };
@@ -180,7 +180,7 @@ export async function setupFutures(manifest) {
   $(".cf-cases", root).innerHTML = order.map((k, i) => `<button type="button" role="radio" aria-checked="${!i}" data-case="${k}">${CASES[k].name}<small>${Object.keys(CASES[k].B).length} futures</small></button>`).join("");
   radios($(".cf-cases", root), (x) => { auto = false; show(x.dataset.case); });
   rig.next = () => (auto ? `cf-${order[(order.indexOf(key) + 1) % order.length]}` : null);
-  $$(".cf-cases [role=radio]", root).forEach((x) => intent(x, () => `cf-${x.dataset.case}`, rig.el, (n) => rig.needOf(n)));
+  $$(".cf-cases [role=radio]", root).forEach((x) => intent(x, () => `cf-${x.dataset.case}`, rig.el));
   $(".cf-back", root).addEventListener("click", () => mode("cols"));
   play.addEventListener("click", () => { cancelFork(); rig.toggle(); });
   rig.el.addEventListener("playstate", () => {
