@@ -576,9 +576,6 @@ button.tile { padding: 0; border: 0; cursor: pointer; }
 .team a { color: var(--ego); text-decoration: none; }
 .team a:hover { text-decoration: underline; }
 .team .people { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); gap: 3px 16px; margin: 0; padding: 0; list-style: none; }
-.team .sponsor { position: relative; padding-left: 14px; }
-.team .sponsor::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 2px; background: var(--red); }
-.team .sponsor dt { color: var(--red); }
 .bib { position: relative; margin: 0; padding: 16px 18px; overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, .025); color: var(--t2); font: 400 var(--f-xs)/1.7 var(--mono); white-space: pre; }
 .copy { margin-top: 10px; }
 .copy[data-done]::after { content: " · " attr(data-done); }
